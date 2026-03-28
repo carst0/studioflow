@@ -1,0 +1,342 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Auth ──────────────────────────────────────────────────
+
+enum Role {
+  owner
+  stylist
+  receptionist
+  admin
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  passwordHash  String
+  role          Role           @default(stylist)
+  isActive      Boolean        @default(true)
+  firstName     String
+  lastName      String
+  avatarUrl     String?
+  businessId    String
+  business      Business       @relation(fields: [businessId], references: [id])
+  refreshTokens RefreshToken[]
+  auditLogs     AuditLog[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([businessId])
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([token])
+}
+
+// ─── Business ──────────────────────────────────────────────
+
+model Business {
+  id              String           @id @default(uuid())
+  name            String
+  ownerName       String           @default("")
+  phone           String           @default("")
+  email           String           @default("")
+  address         String           @default("")
+  bookingUrl      String           @default("")
+  stylistType     String           @default("")
+  timezone        String           @default("America/New_York")
+  securityContactEmail String      @default("")
+  ssoProvider     String?
+  ssoEntryPoint   String?
+  ssoIssuer       String?
+  ssoAudience     String?
+  allowedEmailDomains String[]
+  dataRetentionDays Int            @default(365)
+  backupCadence   String           @default("daily")
+  backupRegion    String           @default("us-east-1")
+  users           User[]
+  hours           BusinessHours[]
+  clients         Client[]
+  services        Service[]
+  appointments    Appointment[]
+  payments        Payment[]
+  reviews         Review[]
+  membershipPlans MembershipPlan[]
+  memberships     Membership[]
+  workflows       Workflow[]
+  auditLogs       AuditLog[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+model BusinessHours {
+  id         String   @id @default(uuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  dayOfWeek  Int
+  isOpen     Boolean  @default(true)
+  openTime   String   @default("09:00")
+  closeTime  String   @default("18:00")
+
+  @@unique([businessId, dayOfWeek])
+}
+
+// ─── Client ────────────────────────────────────────────────
+
+model Client {
+  id              String       @id @default(uuid())
+  businessId      String
+  business        Business     @relation(fields: [businessId], references: [id])
+  firstName       String
+  lastName        String
+  phone           String       @default("")
+  email           String       @default("")
+  avatarUrl       String?
+  tags            String[]
+  doNotDisturb    Boolean      @default(false)
+  noSms           Boolean      @default(false)
+  noEmail         Boolean      @default(false)
+  notes           String       @default("")
+  favoriteService String?
+  loyaltyPoints   Int          @default(0)
+  totalSpent      Int          @default(0)
+  visitCount      Int          @default(0)
+  lastVisitAt     DateTime?
+  appointments    Appointment[]
+  payments        Payment[]
+  reviews         Review[]
+  memberships     Membership[]
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([businessId])
+  @@index([businessId, lastName, firstName])
+}
+
+// ─── Service ──────────────────────────────────────────────
+
+enum ServiceCategory {
+  Cuts
+  Grooming
+  Color
+  Packages
+  Styling
+}
+
+model Service {
+  id              String          @id @default(uuid())
+  businessId      String
+  business        Business        @relation(fields: [businessId], references: [id])
+  name            String
+  category        ServiceCategory
+  durationMinutes Int
+  price           Int
+  isActive        Boolean         @default(true)
+  bookingCount    Int             @default(0)
+  appointments    Appointment[]
+  payments        Payment[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([businessId])
+}
+
+// ─── Appointment ──────────────────────────────────────────
+
+enum AppointmentStatus {
+  pending
+  confirmed
+  in_progress
+  completed
+  cancelled
+  no_show
+}
+
+model Appointment {
+  id              String            @id @default(uuid())
+  businessId      String
+  business        Business          @relation(fields: [businessId], references: [id])
+  clientId        String
+  client          Client            @relation(fields: [clientId], references: [id])
+  serviceId       String
+  service         Service           @relation(fields: [serviceId], references: [id])
+  startsAt        DateTime
+  durationMinutes Int
+  status          AppointmentStatus @default(pending)
+  notes           String            @default("")
+  payments        Payment[]
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([businessId])
+  @@index([businessId, startsAt])
+  @@index([clientId])
+}
+
+// ─── Payment ──────────────────────────────────────────────
+
+enum PaymentMethod {
+  card
+  cash
+  apple_pay
+  google_pay
+  ach
+}
+
+enum PaymentStatus {
+  pending
+  paid
+  refunded
+  failed
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  businessId    String
+  business      Business      @relation(fields: [businessId], references: [id])
+  invoiceNumber String        @unique
+  clientId      String
+  client        Client        @relation(fields: [clientId], references: [id])
+  appointmentId String?
+  appointment   Appointment?  @relation(fields: [appointmentId], references: [id])
+  serviceId     String
+  service       Service       @relation(fields: [serviceId], references: [id])
+  amount        Int
+  tip           Int           @default(0)
+  method        PaymentMethod
+  status        PaymentStatus @default(pending)
+  paidAt        DateTime?
+  createdAt     DateTime      @default(now())
+
+  @@index([businessId])
+  @@index([clientId])
+}
+
+// ─── Review ───────────────────────────────────────────────
+
+enum ReviewPlatform {
+  google
+  yelp
+  instagram
+  in_app
+}
+
+model Review {
+  id         String         @id @default(uuid())
+  businessId String
+  business   Business       @relation(fields: [businessId], references: [id])
+  clientId   String
+  client     Client         @relation(fields: [clientId], references: [id])
+  rating     Int
+  text       String
+  platform   ReviewPlatform
+  reply      String?
+  createdAt  DateTime       @default(now())
+
+  @@index([businessId])
+}
+
+// ─── Membership ───────────────────────────────────────────
+
+enum MembershipStatus {
+  active
+  paused
+  cancelled
+}
+
+model MembershipPlan {
+  id          String       @id @default(uuid())
+  businessId  String
+  business    Business     @relation(fields: [businessId], references: [id])
+  name        String
+  price       Int
+  perks       String[]
+  isActive    Boolean      @default(true)
+  memberships Membership[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([businessId])
+}
+
+model Membership {
+  id            String           @id @default(uuid())
+  businessId    String
+  business      Business         @relation(fields: [businessId], references: [id])
+  clientId      String
+  client        Client           @relation(fields: [clientId], references: [id])
+  planId        String
+  plan          MembershipPlan   @relation(fields: [planId], references: [id])
+  status        MembershipStatus @default(active)
+  startedAt     DateTime         @default(now())
+  nextBillingAt DateTime?
+
+  @@index([businessId])
+  @@index([clientId])
+}
+
+// ─── Workflow ─────────────────────────────────────────────
+
+model Workflow {
+  id         String         @id @default(uuid())
+  businessId String
+  business   Business       @relation(fields: [businessId], references: [id])
+  name       String
+  trigger    String
+  isEnabled  Boolean        @default(true)
+  steps      WorkflowStep[]
+
+  @@index([businessId])
+}
+
+enum StepType {
+  sms
+  email
+  push
+  wait
+  condition
+}
+
+model WorkflowStep {
+  id         String   @id @default(uuid())
+  workflowId String
+  workflow   Workflow  @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  type       StepType
+  config     Json
+  order      Int
+
+  @@index([workflowId])
+}
+
+model AuditLog {
+  id          String    @id @default(uuid())
+  businessId  String
+  business    Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  actorUserId String?
+  actorUser   User?     @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  scope       String
+  action      String
+  targetType  String
+  targetId    String?
+  summary     String
+  metadata    Json?
+  createdAt   DateTime  @default(now())
+
+  @@index([businessId, createdAt])
+  @@index([actorUserId])
+  @@index([action])
+}

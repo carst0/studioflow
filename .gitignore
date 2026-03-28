@@ -1,0 +1,16 @@
+node_modules/
+.expo/
+.eas/
+dist/
+coverage/
+*.log
+
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+.DS_Store
+Thumbs.db

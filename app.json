@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "Studioflow",
+    "slug": "studioflow",
+    "version": "0.1.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "studioflow",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/images/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F7F4EF"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.studioflow.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#F7F4EF"
+      },
+      "package": "com.studioflow.app"
+    },
+    "plugins": ["expo-font", "expo-secure-store"],
+    "extra": {
+      "apiEnvironment": "production",
+      "releaseProcess": "eas"
+    }
+  }
+}
